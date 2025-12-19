@@ -294,6 +294,13 @@ Examples:
     )
 
     parser.add_argument(
+        '--best',
+        dest='auto_best',
+        action='store_true',
+        help='Automatically download the highest quality VP9 format available (2K/4K)'
+    )
+
+    parser.add_argument(
         '-l', '--list-formats',
         dest='list_formats',
         action='store_true',
@@ -329,10 +336,17 @@ Examples:
         list_formats(url, args.cookies_file)
         return
 
+    # Handle --best flag (auto-select highest quality VP9)
+    format_id = args.format_id
+    if args.auto_best:
+        # Use format selector for best VP9 video
+        format_id = 'bestvideo[vcodec^=vp9]'
+        print("Auto-selecting highest quality VP9 format...")
+
     # Compatible mode is on by default unless --no-compat is specified
     compatible = not args.no_compat
 
-    download_video(url, args.output_path, args.audio_only, args.cookies_file, compatible, args.format_id)
+    download_video(url, args.output_path, args.audio_only, args.cookies_file, compatible, format_id)
 
 
 if __name__ == '__main__':

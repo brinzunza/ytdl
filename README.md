@@ -5,62 +5,76 @@ Download YouTube videos in source quality with format selection.
 ## Quick Setup
 
 ```bash
-# Install dependencies
+# 1. Install dependencies
 pip install yt-dlp
-
-# Install FFmpeg (required)
 brew install ffmpeg
+brew install node  # Optional, helps with YouTube protections
 
-# Optional: Install Node.js (helps with YouTube's protections)
-brew install node
+# 2. Setup cookies (see below)
+
+# 3. Load shortcuts
+source ytdl-setup.sh
 ```
 
-## Basic Usage
+## Easy Commands (After Setup)
 
 ```bash
-# Simple download
-python3 ytdl.py "https://www.youtube.com/watch?v=VIDEO_ID" -o ~/Downloads
+# List all formats
+ytlist "VIDEO_URL"
 
-# Audio only (MP3)
-python3 ytdl.py "URL" -o ~/Downloads --audio-only
+# Download best quality automatically (2K/4K)
+ytbest "VIDEO_URL"
+
+# Download specific format
+ytget "VIDEO_URL" 271    # 271 = 2K quality
+
+# Download audio only
+ytmp3 "VIDEO_URL"
 ```
 
-## Download Specific Quality (Recommended)
+## Manual Commands (Without Shortcuts)
 
-**Step 1: List available formats**
+**Auto-download best quality:**
 ```bash
+python3 ytdl.py "URL" -o ~/Downloads --best --cookies ~/cookies.txt
+```
+
+**List and select specific format:**
+```bash
+# Step 1: List formats
 yt-dlp -F "URL" --cookies ~/cookies.txt
-```
 
-Output shows:
-```
-ID  EXT   RESOLUTION
-137 mp4   1920x1080   (1080p H.264 - plays in QuickTime)
-248 webm  1920x1080   (1080p VP9 - better quality)
-271 webm  2560x1440   (2K - best quality)
-313 webm  3840x2160   (4K - if available)
-```
-
-**Step 2: Download by format ID**
-```bash
-# Download 2K quality (format 271)
+# Step 2: Download format (e.g., 271 for 2K)
 python3 ytdl.py "URL" -o ~/Downloads -f 271 --cookies ~/cookies.txt
 ```
 
-**Note**: VP9 formats (271, 313) require VLC player. QuickTime only plays H.264 (format 137).
+**Common format IDs:**
+- 137: 1080p H.264 (plays in QuickTime)
+- 248: 1080p VP9 (better quality)
+- 271: 2K VP9 (best quality for most videos)
+- 313: 4K VP9 (if available)
 
-## Setting Up Cookies (Required for Full Quality)
+**Note**: VP9 formats need VLC player.
 
-YouTube blocks high quality formats without authentication. Export cookies from your browser:
+## Setting Up Cookies (Required)
 
-**Chrome**: Install [Get cookies.txt LOCALLY](https://chrome.google.com/webstore) extension
+YouTube blocks high quality without authentication. Export cookies:
+
+**Chrome**: Install "Get cookies.txt LOCALLY" extension
 **Firefox**: Install "cookies.txt" extension
 
 1. Visit youtube.com (login optional)
 2. Click extension → Export cookies
 3. Save to `~/cookies.txt`
 
-Then use `--cookies ~/cookies.txt` with commands.
+## Make Shortcuts Permanent
+
+Add to your `~/.zshrc` or `~/.bashrc`:
+```bash
+source /path/to/ytdl/ytdl-setup.sh
+```
+
+Then restart terminal or run `source ~/.zshrc`
 
 ## Common Issues
 
