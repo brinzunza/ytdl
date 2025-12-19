@@ -119,7 +119,7 @@ def list_formats(url, cookies_file=None):
         sys.exit(1)
 
 
-def download_video(url, output_path=None, audio_only=False, cookies_file=None, compatible=True):
+def download_video(url, output_path=None, audio_only=False, cookies_file=None, compatible=True, format_id=None):
     """
     Download a YouTube video in the highest quality.
 
@@ -129,6 +129,7 @@ def download_video(url, output_path=None, audio_only=False, cookies_file=None, c
         audio_only: Download audio only in best quality
         cookies_file: Path to cookies file (Netscape format)
         compatible: Download in format compatible with QuickTime/macOS (default: True)
+        format_id: Specific format ID to download (e.g., '271' for 2K)
     """
     if output_path is None:
         output_path = Path.cwd()
@@ -161,7 +162,12 @@ def download_video(url, output_path=None, audio_only=False, cookies_file=None, c
         # No cookies, try android and web clients
         ydl_opts['extractor_args'] = {'youtube': {'player_client': ['android', 'web']}}
 
-    if audio_only:
+    if format_id:
+        # Use specific format ID
+        ydl_opts['format'] = f'{format_id}+bestaudio/best'
+        ydl_opts['merge_output_format'] = 'mp4'
+        print(f"Using custom format: {format_id}")
+    elif audio_only:
         # Best audio quality
         ydl_opts['format'] = 'bestaudio/best'
         ydl_opts['postprocessors'] = [{
@@ -294,6 +300,12 @@ Examples:
         help='List all available formats without downloading'
     )
 
+    parser.add_argument(
+        '-f', '--format',
+        dest='format_id',
+        help='Specific format ID to download (use -l to see available formats)'
+    )
+
     args = parser.parse_args()
 
     # If no URL provided, prompt for it
@@ -320,7 +332,7 @@ Examples:
     # Compatible mode is on by default unless --no-compat is specified
     compatible = not args.no_compat
 
-    download_video(url, args.output_path, args.audio_only, args.cookies_file, compatible)
+    download_video(url, args.output_path, args.audio_only, args.cookies_file, compatible, args.format_id)
 
 
 if __name__ == '__main__':
