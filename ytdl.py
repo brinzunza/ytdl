@@ -15,6 +15,110 @@ except ImportError:
     sys.exit(1)
 
 
+def list_formats(url, cookies_file=None):
+    """
+    List all available formats for a video.
+
+    Args:
+        url: YouTube video URL
+        cookies_file: Path to cookies file (Netscape format)
+    """
+    ydl_opts = {
+        'quiet': True,
+        'user_agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    }
+
+    if cookies_file:
+        cookies_path = Path(cookies_file).expanduser()
+        if cookies_path.exists():
+            ydl_opts['cookiefile'] = str(cookies_path)
+            # When using cookies, don't specify player_client - let yt-dlp auto-detect
+            # This gives it the best chance to work with authentication
+        else:
+            # No cookies, try android and web
+            ydl_opts['extractor_args'] = {'youtube': {'player_client': ['android', 'web']}}
+    else:
+        # No cookies, try android and web
+        ydl_opts['extractor_args'] = {'youtube': {'player_client': ['android', 'web']}}
+
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url, download=False)
+
+            print(f"\n{'='*80}")
+            print(f"Title: {info.get('title', 'Unknown')}")
+            print(f"Uploader: {info.get('uploader', 'Unknown')}")
+            print(f"{'='*80}\n")
+
+            formats = info.get('formats', [])
+
+            if not formats:
+                print("No formats found! This might be a problem with yt-dlp or the video.")
+                return
+
+            print(f"Total formats available: {len(formats)}\n")
+
+            # Show all formats in a detailed table
+            print("ALL AVAILABLE FORMATS:")
+            print(f"{'ID':<8} {'Extension':<8} {'Resolution':<12} {'FPS':<6} {'VCodec':<15} {'ACodec':<15} {'Size':<10}")
+            print("-" * 100)
+
+            for f in formats:
+                format_id = f.get('format_id', 'N/A')
+                ext = f.get('ext', 'N/A')
+
+                # Resolution
+                width = f.get('width')
+                height = f.get('height')
+                if width and height:
+                    resolution = f"{width}x{height}"
+                elif height:
+                    resolution = f"?x{height}"
+                else:
+                    resolution = "audio only" if f.get('vcodec') == 'none' else 'N/A'
+
+                fps = f"{f.get('fps', '-')}"
+                vcodec = f.get('vcodec', 'N/A')
+                if vcodec and len(vcodec) > 15:
+                    vcodec = vcodec[:12] + '...'
+
+                acodec = f.get('acodec', 'N/A')
+                if acodec and len(acodec) > 15:
+                    acodec = acodec[:12] + '...'
+
+                # File size
+                filesize = f.get('filesize') or f.get('filesize_approx')
+                if filesize:
+                    size_mb = filesize / (1024 * 1024)
+                    size = f"{size_mb:.1f}MB"
+                else:
+                    size = 'N/A'
+
+                print(f"{format_id:<8} {ext:<8} {resolution:<12} {fps:<6} {vcodec:<15} {acodec:<15} {size:<10}")
+
+            # Also show best available
+            print("\n" + "="*100)
+            print("BEST AVAILABLE:")
+            # Find best video resolution
+            video_heights = [f.get('height', 0) for f in formats if f.get('height')]
+            if video_heights:
+                max_height = max(video_heights)
+                print(f"Highest resolution: {max_height}p")
+
+            # Find formats with highest resolution
+            best_formats = [f for f in formats if f.get('height') == max_height]
+            if best_formats:
+                print("Formats with highest resolution:")
+                for f in best_formats:
+                    print(f"  - Format {f.get('format_id')}: {f.get('width')}x{f.get('height')} ({f.get('vcodec', 'N/A')})")
+            print("="*100)
+
+
+    except Exception as e:
+        print(f"Error listing formats: {e}")
+        sys.exit(1)
+
+
 def download_video(url, output_path=None, audio_only=False, cookies_file=None, compatible=True):
     """
     Download a YouTube video in the highest quality.
@@ -39,7 +143,6 @@ def download_video(url, output_path=None, audio_only=False, cookies_file=None, c
         'no_warnings': False,
         # Anti-bot detection measures
         'user_agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'extractor_args': {'youtube': {'player_client': ['android', 'web']}},
     }
 
     # Add cookies if provided
@@ -47,10 +150,16 @@ def download_video(url, output_path=None, audio_only=False, cookies_file=None, c
         cookies_path = Path(cookies_file).expanduser()
         if cookies_path.exists():
             ydl_opts['cookiefile'] = str(cookies_path)
+            # When using cookies, don't specify player_client - let yt-dlp auto-detect
+            # This gives it the best chance to work with authentication
             print(f"Using cookies from: {cookies_path}")
         else:
             print(f"Warning: Cookies file not found at {cookies_path}")
             print("Proceeding without cookies...")
+            ydl_opts['extractor_args'] = {'youtube': {'player_client': ['android', 'web']}}
+    else:
+        # No cookies, try android and web clients
+        ydl_opts['extractor_args'] = {'youtube': {'player_client': ['android', 'web']}}
 
     if audio_only:
         # Best audio quality
@@ -87,6 +196,24 @@ def download_video(url, output_path=None, audio_only=False, cookies_file=None, c
             print(f"Title: {info.get('title', 'Unknown')}")
             print(f"Duration: {info.get('duration', 0) // 60}:{info.get('duration', 0) % 60:02d}")
             print(f"Uploader: {info.get('uploader', 'Unknown')}")
+
+            # Show what format will be downloaded
+            if not audio_only:
+                requested_formats = info.get('requested_formats', [])
+                if requested_formats:
+                    for fmt in requested_formats:
+                        if fmt.get('vcodec') and fmt.get('vcodec') != 'none':
+                            res = f"{fmt.get('width', '?')}x{fmt.get('height', '?')}"
+                            vcodec = fmt.get('vcodec', 'unknown').split('.')[0]
+                            fps = fmt.get('fps', '?')
+                            print(f"Video: {res} @ {fps}fps ({vcodec})")
+                        if fmt.get('acodec') and fmt.get('acodec') != 'none':
+                            acodec = fmt.get('acodec', 'unknown').split('.')[0]
+                            abr = fmt.get('abr', '?')
+                            print(f"Audio: {acodec} @ {abr}kbps")
+                elif info.get('resolution'):
+                    print(f"Quality: {info.get('resolution')}")
+
             print(f"\nDownloading to: {output_path}")
 
             ydl.download([url])
@@ -160,6 +287,13 @@ Examples:
         help='Download in highest quality regardless of compatibility (may not play in QuickTime)'
     )
 
+    parser.add_argument(
+        '-l', '--list-formats',
+        dest='list_formats',
+        action='store_true',
+        help='List all available formats without downloading'
+    )
+
     args = parser.parse_args()
 
     # If no URL provided, prompt for it
@@ -177,6 +311,11 @@ Examples:
     if not ('youtube.com' in url or 'youtu.be' in url):
         print("Error: Please provide a valid YouTube URL")
         sys.exit(1)
+
+    # If list-formats flag is set, just list formats and exit
+    if args.list_formats:
+        list_formats(url, args.cookies_file)
+        return
 
     # Compatible mode is on by default unless --no-compat is specified
     compatible = not args.no_compat
