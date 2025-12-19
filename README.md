@@ -5,10 +5,12 @@ A simple command-line tool to download YouTube videos in the highest available q
 ## Features
 
 - Downloads videos in the best available quality (video + audio merged)
+- **QuickTime/macOS compatible by default** - uses H.264 codec for native playback
 - Audio-only download option (MP3 320kbps)
 - Interactive mode - just run the script and paste the URL
 - Command-line arguments for automation
 - Shows video information before downloading
+- Cookies support to bypass YouTube bot detection
 
 ## Installation
 
@@ -57,7 +59,10 @@ python3 ytdl.py https://www.youtube.com/watch?v=VIDEO_ID --audio-only
 - `-o, --output`: Specify output directory (default: current directory)
 - `-a, --audio-only`: Download audio only in MP3 format (320kbps)
 - `-c, --cookies`: Path to cookies file - helps bypass YouTube bot detection
+- `--no-compat`: Download highest quality regardless of codec (may not play in QuickTime)
 - `-h, --help`: Show help message
+
+**Note**: By default, videos are downloaded in QuickTime-compatible format (H.264). Use `--no-compat` for absolute best quality if you use VLC or another player.
 
 ## Examples
 
@@ -74,17 +79,39 @@ python3 ytdl.py https://www.youtube.com/watch?v=dQw4w9WgXcQ -a
 # With cookies to bypass bot detection
 python3 ytdl.py https://www.youtube.com/watch?v=dQw4w9WgXcQ -c ~/cookies.txt
 
+# Download in highest quality (VP9/AV1) for VLC player
+python3 ytdl.py https://www.youtube.com/watch?v=dQw4w9WgXcQ --no-compat
+
 # Interactive mode
 python3 ytdl.py
 ```
 
 ## Notes
 
+- **QuickTime Compatibility**: Videos are downloaded in H.264 format by default, which works with macOS QuickTime Player
 - The script automatically downloads the best video and audio streams and merges them
-- For audio-only downloads, FFmpeg is required (yt-dlp will prompt you to install it if needed)
+- **FFmpeg is required** for video conversion and audio extraction (install instructions below)
 - Downloaded files are saved with the video title as the filename
+- For VLC or other players that support newer codecs, use `--no-compat` for even better quality
 
 ## Troubleshooting
+
+### FFmpeg Not Installed
+
+FFmpeg is **required** for video format conversion and audio extraction. Install it first:
+
+**macOS:**
+```bash
+brew install ffmpeg
+```
+
+**Ubuntu/Debian:**
+```bash
+sudo apt install ffmpeg
+```
+
+**Windows:**
+Download from [ffmpeg.org](https://ffmpeg.org/) and add to PATH
 
 ### "Sign in to confirm you're not a bot" Error
 
@@ -107,12 +134,10 @@ python3 ytdl.py https://www.youtube.com/watch?v=VIDEO_ID --cookies ~/cookies.txt
 
 ### Other Issues
 
-If you get an error about yt-dlp not being installed:
+**yt-dlp not installed:**
 ```bash
 pip install yt-dlp
 ```
 
-If FFmpeg is not installed (needed for audio extraction):
-- macOS: `brew install ffmpeg`
-- Ubuntu/Debian: `sudo apt install ffmpeg`
-- Windows: Download from https://ffmpeg.org/
+**File won't play in QuickTime:**
+The script should automatically download compatible formats. If you still have issues, make sure FFmpeg is installed (see above) and try downloading again.

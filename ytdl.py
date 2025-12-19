@@ -15,7 +15,7 @@ except ImportError:
     sys.exit(1)
 
 
-def download_video(url, output_path=None, audio_only=False, cookies_file=None):
+def download_video(url, output_path=None, audio_only=False, cookies_file=None, compatible=True):
     """
     Download a YouTube video in the highest quality.
 
@@ -24,6 +24,7 @@ def download_video(url, output_path=None, audio_only=False, cookies_file=None):
         output_path: Directory to save the video (default: current directory)
         audio_only: Download audio only in best quality
         cookies_file: Path to cookies file (Netscape format)
+        compatible: Download in format compatible with QuickTime/macOS (default: True)
     """
     if output_path is None:
         output_path = Path.cwd()
@@ -61,9 +62,23 @@ def download_video(url, output_path=None, audio_only=False, cookies_file=None):
         }]
     else:
         # Best video + audio quality
-        # This will download the best video and best audio separately and merge them
-        ydl_opts['format'] = 'bestvideo+bestaudio/best'
-        ydl_opts['merge_output_format'] = 'mp4'
+        if compatible:
+            # Prefer H.264 video (avc1) and AAC audio for QuickTime/macOS compatibility
+            # Format selection priority: H.264 video + AAC audio, fallback to best available
+            ydl_opts['format'] = (
+                'bestvideo[vcodec^=avc1]+bestaudio[acodec^=mp4a]/bestvideo[ext=mp4]+bestaudio[ext=m4a]/'
+                'bestvideo+bestaudio/best'
+            )
+            ydl_opts['merge_output_format'] = 'mp4'
+            # Re-encode to H.264 if needed for maximum compatibility
+            ydl_opts['postprocessors'] = [{
+                'key': 'FFmpegVideoConvertor',
+                'preferedformat': 'mp4',
+            }]
+        else:
+            # Absolute best quality regardless of codec
+            ydl_opts['format'] = 'bestvideo+bestaudio/best'
+            ydl_opts['merge_output_format'] = 'mp4'
 
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -138,6 +153,13 @@ Examples:
         help='Path to cookies file (Netscape format) - helps bypass bot detection'
     )
 
+    parser.add_argument(
+        '--no-compat',
+        dest='no_compat',
+        action='store_true',
+        help='Download in highest quality regardless of compatibility (may not play in QuickTime)'
+    )
+
     args = parser.parse_args()
 
     # If no URL provided, prompt for it
@@ -156,7 +178,10 @@ Examples:
         print("Error: Please provide a valid YouTube URL")
         sys.exit(1)
 
-    download_video(url, args.output_path, args.audio_only, args.cookies_file)
+    # Compatible mode is on by default unless --no-compat is specified
+    compatible = not args.no_compat
+
+    download_video(url, args.output_path, args.audio_only, args.cookies_file, compatible)
 
 
 if __name__ == '__main__':
